@@ -6,117 +6,174 @@
   <meta name="color-scheme" content="light">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
-  <title>Sketchfab · 采集进度</title>
-  <link rel="stylesheet" href="./panel.css?v=range-20261125">
-  <script defer src="./panel.js?v=range-20261125"></script>
+  <title>Sketchfab · 实时采集与账号监控</title>
+  <link rel="stylesheet" href="./panel.css?v=storage-20261211">
+  <script defer src="./panel.js?v=storage-20261211"></script>
 </head>
-<body data-view="public">
+<body>
 <main>
   <header class="head">
     <div>
-      <div id="view-label" class="eyebrow">采集面板 · 只读</div>
-      <h1>Sketchfab 采集进度</h1>
-      <p>官方下载、公开预览与账号池状态。每小时更新。</p>
+      <div class="eyebrow">SKETCHFAB STORAGE · 实时采集面板</div>
+      <h1>Sketchfab 采集进度与账号监控</h1>
+      <p id="subtitle">官方下载、公开预览抓取、实时速度与 100 账号每日下载 / 429 恢复监控。</p>
     </div>
     <div class="head-meta">
-      <span id="job" class="badge">正在获取作业状态</span>
-      <button id="reload" type="button">读取最新快照 <span aria-hidden="true">↻</span></button>
+      <span id="lane-official" class="badge">官方 —</span>
+      <span id="lane-capture" class="badge">抓取 —</span>
+      <span id="lane-catalog" class="badge">补货 —</span>
+      <span id="disk-badge" class="badge">存储 —</span>
+      <button id="reload" type="button">刷新 <span aria-hidden="true">↻</span></button>
     </div>
   </header>
+
   <div class="timestamp">
-    <span id="updated">正在连接监控快照…</span>
-    <span id="next">北京时间 · 每整点采样</span>
+    <span id="updated">正在加载监控快照…</span>
+    <span id="refresh-info">北京时间 · 倒计时实时跳秒</span>
   </div>
   <p class="alert" id="warning" role="status" hidden></p>
-  <noscript><p class="alert">启用 JavaScript 后可查看最新汇总。</p></noscript>
+
   <div id="content" hidden>
-    <section class="range-panel" aria-labelledby="range-title">
-      <div class="range-summary">
-        <h2 id="range-title">统计时段</h2>
-        <p id="range-window" aria-live="polite"></p>
-        <p id="range-mode"></p>
-      </div>
-      <div class="range-controls" id="range-controls">
-        <div class="range-presets" role="group" aria-label="常用统计时段">
-          <button type="button" data-hours="1" aria-pressed="true">1 小时</button>
-          <button type="button" data-hours="3" aria-pressed="false">3 小时</button>
-          <button type="button" data-hours="6" aria-pressed="false">6 小时</button>
-          <button type="button" data-hours="12" aria-pressed="false">12 小时</button>
-          <button type="button" data-hours="24" aria-pressed="false">24 小时</button>
+    <!-- 1. Realtime Speed Section -->
+    <section class="card rt-section" aria-labelledby="rt-title">
+      <div class="section-head">
+        <div>
+          <h2 id="rt-title">实时速度</h2>
+          <p id="rt-desc">按已落盘核验资产计算实时速率与字节吞吐</p>
         </div>
-        <form id="range-form" class="range-custom">
-          <label for="range-input">自定义</label>
-          <input id="range-input" name="hours" type="number" inputmode="numeric" min="1" max="24" step="1" value="1" required aria-describedby="range-format">
-          <span id="range-format">小时</span>
-          <button type="submit">应用</button>
-        </form>
+        <div class="switch" id="rt-switch" role="group" aria-label="实时窗口">
+          <button type="button" data-rt="5m" aria-pressed="true">近 5 分钟</button>
+          <button type="button" data-rt="15m" aria-pressed="false">近 15 分钟</button>
+          <button type="button" data-rt="60m" aria-pressed="false">近 60 分钟</button>
+        </div>
+      </div>
+      <div class="metrics">
+        <article class="kpi-box official">
+          <h3>官方下载实时速度</h3>
+          <div id="rt-off-rate" class="value">—</div>
+          <p id="rt-off-detail"></p>
+          <p id="rt-off-slots" class="sub"></p>
+        </article>
+        <article class="kpi-box preview">
+          <h3>预览抓取实时速度</h3>
+          <div id="rt-cap-rate" class="value">—</div>
+          <p id="rt-cap-detail"></p>
+          <p id="rt-cap-slots" class="sub"></p>
+        </article>
+        <article class="kpi-box storage">
+          <h3 id="today-title">今日累计（北京时间）</h3>
+          <div id="today-num" class="value">—</div>
+          <p id="today-detail"></p>
+          <p id="today-bytes" class="sub"></p>
+        </article>
+        <article class="kpi-box cooling">
+          <h3>账号池 · 429 冷却</h3>
+          <div id="pool-429-num" class="value">—</div>
+          <p id="pool-429-detail"></p>
+          <p id="pool-429-next" class="sub"></p>
+        </article>
       </div>
     </section>
-    <p class="alert range-note" id="range-note" role="status" hidden></p>
-    <section class="metrics" aria-label="采集概要">
-      <article class="card kpi official">
-        <h2 id="official-title">官方归档</h2>
-        <div id="official-num" class="value">—</div>
-        <p id="official-detail"></p>
-      </article>
-      <article class="card kpi preview">
-        <h2 id="preview-title">抓取</h2>
-        <div id="preview-num" class="value">—</div>
-        <p id="preview-detail"></p>
-        <p id="preview-speed"></p>
-      </article>
-      <article class="card kpi storage">
-        <h2 id="storage-title">合计落盘</h2>
-        <div id="storage-num" class="value">—</div>
-        <p id="storage-detail"></p>
-        <p class="muted">仅计已核验的归档和抓取主文件</p>
-      </article>
-      <article class="card kpi">
-        <h2>可识别 Mesh · 本次累计</h2>
-        <div id="total-num" class="value">—</div>
-        <p id="total-detail"></p>
-      </article>
-    </section>
+
+    <!-- 2. Range Selector + 24h Trend + HTTP Diagnostics -->
     <div class="layout">
       <section class="card chart-card" aria-labelledby="chart-title">
         <div class="section-head">
-          <div><h2 id="chart-title">过去 24 小时</h2><p id="chart-subtitle">每柱 1 小时 · 单位：个</p></div>
-          <div class="switch" role="group" aria-label="选择趋势指标">
-            <button id="official-chart" aria-pressed="true" type="button">官方归档</button>
-            <button id="preview-chart" aria-pressed="false" type="button">抓取</button>
+          <div>
+            <h2 id="chart-title">过去 24 小时趋势</h2>
+            <p id="chart-subtitle">每柱 1 小时 · 点击柱子查看详情</p>
+          </div>
+          <div class="chart-controls">
+            <div class="switch" id="range-switch" role="group" aria-label="汇总时段">
+              <button type="button" data-hours="1" aria-pressed="true">1h</button>
+              <button type="button" data-hours="3" aria-pressed="false">3h</button>
+              <button type="button" data-hours="6" aria-pressed="false">6h</button>
+              <button type="button" data-hours="12" aria-pressed="false">12h</button>
+              <button type="button" data-hours="24" aria-pressed="false">24h</button>
+            </div>
+            <div class="switch" id="metric-switch" role="group" aria-label="趋势指标">
+              <button id="official-chart" type="button" aria-pressed="true">官方下载</button>
+              <button id="preview-chart" type="button" aria-pressed="false">预览抓取</button>
+            </div>
           </div>
         </div>
-        <div class="plot" id="plot" aria-label="可选择小时查看数值"></div>
+        <p id="range-summary" class="range-line"></p>
+        <div class="plot" id="plot" aria-label="过去 24 小时每小时产出"></div>
         <div class="axis" id="axis" aria-hidden="true"></div>
         <div class="legend" id="legend" aria-hidden="true"></div>
         <p class="chart-detail" id="chart-detail" aria-live="polite"></p>
       </section>
-      <section class="card account" aria-labelledby="account-title">
-        <div class="section-head"><div><h2 id="account-title">账号池 · 429 冷却</h2><p id="pool-observed"></p></div></div>
-        <div class="account-summary">
-          <span id="cooldown-num" class="account-value">—</span><span id="cooldown-detail"></span>
+
+      <section class="card diag-card" aria-labelledby="diag-title">
+        <div class="section-head">
+          <div>
+            <h2 id="diag-title">队列与请求健康</h2>
+            <p id="pool-observed">采样瞬间与近 60 分钟请求统计</p>
+          </div>
         </div>
         <dl>
-          <div class="internal"><dt>429 单账号等到</dt><dd id="local-429"></dd></div>
-          <div><dt>平台指定等待中</dt><dd id="provider-429"></dd></div>
-          <div><dt>429 全池等待</dt><dd id="global-429"></dd></div>
-          <div class="internal"><dt>就绪 / 使用中 / 禁用</dt><dd id="pool-status"></dd></div>
-          <div><dt>近 60 分钟 HTTP 429</dt><dd id="recent-429"></dd></div>
+          <div><dt>全池 429 等待</dt><dd id="global-429">—</dd></div>
+          <div><dt>平台指定冷却账号</dt><dd id="provider-429">—</dd></div>
+          <div><dt>近 60 分钟 API 429</dt><dd id="recent-api-429">—</dd></div>
+          <div><dt>下载接口延迟 P50 / P95</dt><dd id="api-latency">—</dd></div>
+          <div><dt>CDN 下载延迟 P50 / P95</dt><dd id="cdn-latency">—</dd></div>
+          <div><dt>官方队列（就绪 / 重试 / 累计）</dt><dd id="off-queue">—</dd></div>
+          <div><dt>抓取队列（排队 / 重试 / 累计）</dt><dd id="cap-queue">—</dd></div>
+          <div><dt>近 60 分钟异常摘要</dt><dd id="issues-summary">—</dd></div>
         </dl>
-        <p class="small">普通请求间隔不计为 429。这里只显示采样时状态，不代表实时可用。</p>
       </section>
     </div>
-    <section class="card diagnose internal" aria-labelledby="diag-title">
-      <div class="section-head"><div><h2 id="diag-title">瓶颈线索</h2><p>队列看采样瞬间，错误看近 60 分钟。一次重试不是一个新资产。</p></div></div>
-      <div class="diagnose-grid">
-        <div><h3>官方 · 候选 / 归档</h3><p id="official-work"></p><p id="official-issues"></p><p id="official-latency"></p></div>
-        <div><h3>抓取 · 处理 / 验收</h3><p id="preview-work"></p><p id="preview-issues"></p><p id="preview-quality"></p></div>
+
+    <!-- 3. Per-Account Daily Downloads & 429 Recovery Table -->
+    <section class="card accounts-card" aria-labelledby="acct-title">
+      <div class="section-head">
+        <div>
+          <h2 id="acct-title">账号池每日下载与 429 恢复明细</h2>
+          <p id="acct-summary">按北京时间当日统计每个账号下载完成数、429 次数与实时恢复倒计时</p>
+        </div>
+        <div class="acct-toolbar">
+          <div class="switch" id="acct-filter" role="group" aria-label="按状态筛选账号">
+            <button type="button" data-filter="all" aria-pressed="true">全部</button>
+            <button type="button" data-filter="local429" aria-pressed="false">429 冷却</button>
+            <button type="button" data-filter="leased" aria-pressed="false">下载中</button>
+            <button type="button" data-filter="ready" aria-pressed="false">就绪</button>
+            <button type="button" data-filter="active_today" aria-pressed="false">今日有产出</button>
+            <button type="button" data-filter="disabled" aria-pressed="false">禁用</button>
+          </div>
+          <div class="acct-inputs">
+            <input id="acct-search" type="search" placeholder="搜索账号别名…" aria-label="搜索账号别名">
+            <select id="acct-sort" aria-label="排序方式">
+              <option value="today_desc">今日下载 ↓</option>
+              <option value="recover_asc">429 恢复时间 ↑</option>
+              <option value="today_429_desc">今日 429 ↓</option>
+              <option value="total_desc">累计下载 ↓</option>
+              <option value="alias_asc">账号名 A-Z</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="acct-table">
+          <thead>
+            <tr>
+              <th>账号</th>
+              <th>当前状态</th>
+              <th class="num">今日下载</th>
+              <th class="num">昨日 / 累计</th>
+              <th>429 恢复时间 (倒计时)</th>
+              <th class="num">今日 429 / 连续</th>
+              <th>最近响应</th>
+            </tr>
+          </thead>
+          <tbody id="acct-tbody"></tbody>
+        </table>
       </div>
     </section>
+
     <footer>
-      <p id="capture-count-rule">抓取总数 = 完整 + 部分。</p>
-      <p>Mesh 只计有可识别模型文件的官方归档和验收通过的完整预览，跨来源去重。部分不计入 Mesh；本次累计不受时段选择影响。</p>
-      <p>落盘按产物文件大小计：官方归档 + 完整与部分抓取的主 GLB。不含解压副本、缓存与临时文件，不是整个磁盘的实际占用。1 GB = 10 亿字节。</p>
+      <p>实时速度按近 5 / 15 / 60 分钟已核验落盘文件计算；账号「今日下载」按北京时间（Asia/Shanghai）每日 00:00 重置并持久化记录。</p>
+      <p>429 恢复时间倒计时在浏览器端按秒实时更新；标记「平台」表示遵守 Sketchfab 返回的 Retry-After，「本地」为退避保护。</p>
     </footer>
   </div>
 </main>

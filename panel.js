@@ -39,7 +39,7 @@ const fmtRemain = targetEpoch => {
 };
 
 const isLocal = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
-const REFRESH_MS = isLocal ? 15000 : 60000;
+const REFRESH_MS = 15000;
 
 let sample = null;
 let rtKey = '5m';
@@ -50,9 +50,10 @@ let acctFilter = 'all';
 let acctSort = 'today_desc';
 let acctSearch = '';
 let fetching = false;
+let lastPoll = 0;
 
 const STATUS_LABEL = {
-  leased: '下载中',
+  leased: '已占用',
   ready: '就绪',
   local429: '429 冷却',
   spacing: '间隔等待',
@@ -114,11 +115,16 @@ function renderHeader() {
     const freeStr = d.free_gb >= 1000 ? `${(d.free_gb / 1000).toFixed(1)} TB` : `${d.free_gb} GB`;
     setBadge('disk-badge', `可用 ${freeStr}`, d.used_pct < 90 ? 'ok' : 'warn');
   }
+  refreshClock();
+  set('refresh-info', isLocal
+    ? '北京时间 · 每 15 秒检查更新'
+    : '北京时间 · 约 6–7 分钟同步 · 临近更新每 15 秒检查');
+}
+
+function refreshClock() {
+  if (!sample) return;
   const ageSec = Math.max(0, Math.round(Date.now() / 1000 - (sample.generated_at || 0)));
   set('updated', `快照时间：${fmtTime(sample.generated_at)}（${ageSec < 90 ? ageSec + ' 秒前' : Math.round(ageSec / 60) + ' 分钟前'}）`);
-  set('refresh-info', isLocal
-    ? '本地直连 · 每 15 秒自动刷新 · 倒计时实时跳秒'
-    : '北京时间 · 网站约 7 分钟同步一次 · 页面每 60 秒检查更新');
 }
 
 function renderRealtime() {
@@ -132,7 +138,8 @@ function renderRealtime() {
   set('rt-off-rate', `${n(off.per_hour)} 件/h`);
   set('rt-off-detail', `窗口内 ${n(off.count)} 件 · ${fmtBytes(off.bytes)} · ${f2(off.mb_per_s)} MB/s`);
   const ws = qOff.workers || {};
-  set('rt-off-slots', `传输中 ${n(qOff.active_transfers)}/${n(qOff.slots)} · 等账号 ${n(ws.waiting_for_accounts || 0)} · 待下队列 ${n(qOff.ready)}`);
+  set('rt-off-slots', `传输中 ${n(qOff.active_transfers)}/${n(qOff.slots)} · 连接中 ${n(ws.starting_transfer || 0)} · 待命 ${n(ws.standby || 0)}`);
+  set('rt-off-phases', `申请地址 ${n(ws.requesting_archive || 0)} · 等账号 ${n(ws.waiting_for_accounts || 0)} · 队列 ${n(qOff.ready)}`);
 
   const capCnt = (cmp.count || 0) + (prt.count || 0);
   set('rt-cap-rate', `${n(w?.preview_per_hour)} 件/h`);
@@ -152,7 +159,7 @@ function renderRealtime() {
   const st = p.statuses || {};
   const cooling = (st.local429 || 0) + (st.other_wait || 0);
   set('pool-429-num', `${n(cooling)} / ${n(p.total)}`);
-  set('pool-429-detail', `下载中 ${n(st.leased || 0)} · 就绪 ${n(st.ready || 0)} · 间隔 ${n(st.spacing || 0)} · 禁用 ${n(st.disabled || 0)}`);
+  set('pool-429-detail', `已占用 ${n(st.leased || 0)} · 就绪 ${n(st.ready || 0)} · 间隔 ${n(st.spacing || 0)} · 禁用 ${n(st.disabled || 0)}`);
   updatePoolCountdowns();
 }
 
@@ -297,7 +304,7 @@ function renderAccounts() {
     active_today: all.filter(a => (a.today || 0) > 0).length,
     disabled: all.filter(a => a.status === 'disabled').length,
   };
-  const labels = { all: '全部', local429: '429 冷却', leased: '下载中', ready: '就绪', active_today: '今日有产出', disabled: '禁用' };
+  const labels = { all: '全部', local429: '429 冷却', leased: '已占用', ready: '就绪', active_today: '今日有产出', disabled: '禁用' };
   el('acct-filter').querySelectorAll('button[data-filter]').forEach(btn => {
     const k = btn.dataset.filter;
     btn.textContent = `${labels[k]} (${counts[k] ?? 0})`;
@@ -412,6 +419,8 @@ function renderAccounts() {
 }
 
 function tickCountdowns() {
+  if (document.hidden) return;
+  refreshClock();
   updateLaneStates();
   updatePoolCountdowns();
   document.querySelectorAll('.countdown[data-recover]').forEach(node => {
@@ -433,22 +442,32 @@ function renderAll() {
 }
 
 async function loadSnapshot() {
-  if (fetching) return;
+  if (fetching || document.hidden) return;
   fetching = true;
+  lastPoll = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
   const btn = el('reload');
   if (btn) btn.disabled = true;
   try {
-    const res = await fetch(`./snapshot.json?t=${Date.now()}`, { cache: 'no-store' });
+    const res = await fetch(`./snapshot.json?t=${lastPoll}`, { cache: 'no-store', signal: controller.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (!data || data.schema !== 2) throw new Error('快照格式不兼容');
+    if (!data || data.schema !== 2 || !Number.isFinite(data.generated_at) || data.generated_at <= 0) throw new Error('快照格式不兼容');
+    // An edge cache may briefly lag the last snapshot already shown.
+    if (sample && data.generated_at <= sample.generated_at) {
+      if (data.generated_at === sample.generated_at) el('warning').hidden = true;
+      return;
+    }
+    const previous = sample;
     sample = data;
-    renderAll();
+    try { renderAll(); } catch (err) { sample = previous; throw err; }
   } catch (err) {
     const w = el('warning');
     w.textContent = `无法读取监控快照：${err.message}`;
     w.hidden = false;
   } finally {
+    clearTimeout(timer);
     fetching = false;
     if (btn) btn.disabled = false;
   }
@@ -497,5 +516,14 @@ el('acct-sort').addEventListener('change', e => {
 });
 
 loadSnapshot();
-setInterval(loadSnapshot, REFRESH_MS);
+setInterval(() => {
+  if (document.hidden) return;
+  // Pages updates are minutes apart. Poll faster only near the next publication.
+  const age = Date.now() / 1000 - (sample?.generated_at || 0);
+  if (!isLocal && age >= 0 && age < 330 && Date.now() - lastPoll < 59000) return;
+  loadSnapshot();
+}, REFRESH_MS);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) { tickCountdowns(); loadSnapshot(); }
+});
 setInterval(tickCountdowns, 1000);

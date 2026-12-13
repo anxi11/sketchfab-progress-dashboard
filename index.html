@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
   <title>Sketchfab · 实时采集与账号监控</title>
   <link rel="stylesheet" href="./panel.css?v=storage-20261211">
-  <script defer src="./panel.js?v=storage-20261213b"></script>
+  <script defer src="./panel.js?v=storage-20261213c"></script>
 </head>
 <body>
 <main>
@@ -39,7 +39,7 @@
       <div class="section-head">
         <div>
           <h2 id="rt-title">实时速度</h2>
-          <p id="rt-desc">速度按窗口内核验落盘量计算，槽位只反映快照瞬间。</p>
+          <p id="rt-desc">速度只统计核验落盘量。槽位是容量上限，占用账号不代表文件正在传输。</p>
         </div>
         <div class="switch" id="rt-switch" role="group" aria-label="实时窗口">
           <button type="button" data-rt="5m" aria-pressed="true">近 5 分钟</button>
@@ -53,6 +53,7 @@
           <div id="rt-off-rate" class="value">—</div>
           <p id="rt-off-detail"></p>
           <p id="rt-off-slots" class="sub"></p>
+          <p id="rt-off-phases" class="sub"></p>
           <p id="rt-off-wait" class="sub" hidden></p>
         </article>
         <article class="kpi-box preview">
@@ -138,7 +139,7 @@
           <div class="switch" id="acct-filter" role="group" aria-label="按状态筛选账号">
             <button type="button" data-filter="all" aria-pressed="true">全部</button>
             <button type="button" data-filter="local429" aria-pressed="false">429 冷却</button>
-            <button type="button" data-filter="leased" aria-pressed="false">下载中</button>
+            <button type="button" data-filter="leased" aria-pressed="false">已占用</button>
             <button type="button" data-filter="ready" aria-pressed="false">就绪</button>
             <button type="button" data-filter="active_today" aria-pressed="false">今日有产出</button>
             <button type="button" data-filter="disabled" aria-pressed="false">禁用</button>
@@ -175,6 +176,7 @@
     </section>
 
     <footer>
+      <p>传输中表示已开始收取文件数据。申请地址包含在本地等请求间隔和等接口返回，连接中表示尚未收到第一块数据。</p>
       <p>实时速度按近 5 / 15 / 60 分钟已核验落盘文件计算；账号「今日下载」按北京时间（Asia/Shanghai）每日 00:00 重置并持久化记录。</p>
       <p>抓取 429 按失败任务区分：响应指收到 HTTP 429，本地等待指任务在发请求前主动暂停。倒计时结束不代表已经恢复，请以新快照为准。</p>
       <p>429 恢复时间倒计时在浏览器端按秒实时更新；标记「平台」表示遵守 Sketchfab 返回的 Retry-After，「本地」为退避保护。</p>

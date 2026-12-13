@@ -67,11 +67,48 @@ function setBadge(id, text, cls) {
   node.className = 'badge' + (cls ? ' ' + cls : '');
 }
 
-function renderHeader() {
+// Lanes are process locks, not evidence that a request can start right now.
+function updateLaneStates() {
+  if (!sample) return;
   const lanes = sample.job?.lanes || {};
-  setBadge('lane-official', lanes.official ? '官方 运行中' : '官方 停止', lanes.official ? 'ok' : 'warn');
-  setBadge('lane-capture', lanes.capture ? '抓取 运行中' : '抓取 停止', lanes.capture ? 'ok' : 'warn');
-  setBadge('lane-catalog', lanes.catalog ? '补货 运行中' : '补货 停止', lanes.catalog ? 'ok' : 'warn');
+  const q = sample.queue?.capture || {};
+  const now = Date.now() / 1000;
+  const epoch = v => typeof v === 'string' ? Date.parse(v) / 1000 : v;
+  const stale = !sample.generated_at || now - sample.generated_at > (isLocal ? 90 : 660);
+  function lane(id, title, key, reason, deadline, recovering = false) {
+    const live = lanes[id];
+    const timed = Number.isFinite(deadline) && deadline > 0;
+    const expired = timed && deadline <= now;
+    const tag = !live ? '停止' : expired ? '待新快照' : reason || (recovering ? '逐步恢复' : '运行中');
+    const text = stale ? '快照过期' : tag;
+    setBadge(`lane-${id}`, `${title} ${text}`, text === '运行中' ? 'ok' : 'warn');
+    const msg = el(`rt-${key}-wait`);
+    if (!msg) return;
+    const until = timed ? `至 ${fmtTime(deadline)}` : '';
+    msg.textContent = !live ? '快照时进程未运行' : reason
+      ? `${reason}${until}${expired ? ' · 已到期，待新快照确认' : timed ? ' · ' + fmtRemain(deadline) : ''}`
+      : recovering ? '429 后逐步恢复，正在控制请求频率' : '';
+    msg.hidden = !msg.textContent;
+  }
+  const global = sample.pool?.global_429_until;
+  lane('official', '官方', 'off', global ? '全池 429 冷却' : '', global);
+  const rate = epoch(q.rate_until);
+  const transport = epoch(q.transport_pause_until);
+  const reasons = {
+    rate_wait: '429 冷却', transport_wait: '网络或服务暂停', disk_wait: '等待磁盘空间',
+    memory_wait: '等待内存', pressure_wait: '等待系统负载降低',
+    waiting_for_public_candidates: '等待候选', waiting_for_public_role_candidates: '等待候选',
+    stopped: '停止', paused: '暂停',
+  };
+  const reason = reasons[q.status] || '';
+  lane('capture', '抓取', 'cap', reason,
+    q.status === 'rate_wait' ? rate : q.status === 'transport_wait' ? transport : null, q.recovering);
+  setBadge('lane-catalog', stale ? '补货 快照过期' : lanes.catalog ? '补货 运行中' : '补货 停止', !stale && lanes.catalog ? 'ok' : 'warn');
+}
+
+function renderHeader() {
+  updateLaneStates();
+  set('subtitle', `官方下载、公开预览抓取与 ${n(sample.pool?.total)} 个账号的每日下载及冷却状态。`);
   const d = sample.queue?.disk;
   if (d) {
     const freeStr = d.free_gb >= 1000 ? `${(d.free_gb / 1000).toFixed(1)} TB` : `${d.free_gb} GB`;
@@ -125,6 +162,9 @@ function updatePoolCountdowns() {
   if (p.global_429_until && p.global_429_until > Date.now() / 1000) {
     set('pool-429-next', `全池冷却至 ${fmtClock(p.global_429_until)}（${fmtRemain(p.global_429_until)}）`);
     set('global-429', `${fmtClock(p.global_429_until)}（${fmtRemain(p.global_429_until)}）`);
+  } else if (p.global_429_until) {
+    set('pool-429-next', '全池等待已到期，待新快照确认');
+    set('global-429', '已到期，待新快照确认');
   } else if (p.next_local && p.next_local > Date.now() / 1000) {
     set('pool-429-next', `最早恢复 ${fmtClock(p.next_local)}（${fmtRemain(p.next_local)}）· 今日 429 共 ${n(p.today_429)} 次`);
     set('global-429', '无全池等待');
@@ -221,6 +261,10 @@ function renderDiagnostics() {
   const pct = apiResp > 0 ? `（${(api429 * 100 / apiResp).toFixed(1)}%）` : '';
   set('recent-api-429', `${n(api429)} / ${n(apiResp)}${pct}`);
 
+  const c = http.capture;
+  set('recent-cap-429', c
+    ? `响应 ${n(c.response_429)} · 本地等待 ${n(c.local_rate_wait)}${c.unknown_429 ? ' · 未分类 ' + n(c.unknown_429) : ''}`
+    : '暂无分类数据');
   const aLat = http.api?.latency;
   set('api-latency', aLat ? `${f2(aLat.p50)}s / ${f2(aLat.p95)}s（n=${n(aLat.n)}）` : '暂无样本');
   const cLat = http.archive?.latency;
@@ -241,7 +285,7 @@ function renderAccounts() {
   const avg = all.length ? (p.today_completed || 0) / all.length : 0;
   set(
     'acct-summary',
-    `日期 ${p.day_beijing || '—'} · 100 账号今日合计下载 ${n(p.today_completed)} 件（均值 ${f1(avg)} 件/号）· 今日 429 共 ${n(p.today_429)} 次`,
+    `日期 ${p.day_beijing || '—'} · ${n(p.total ?? all.length)} 个账号今日合计下载 ${n(p.today_completed)} 件（均值 ${f1(avg)} 件/号）· 今日 429 共 ${n(p.today_429)} 次`,
   );
 
   // Update filter button counts
@@ -368,6 +412,7 @@ function renderAccounts() {
 }
 
 function tickCountdowns() {
+  updateLaneStates();
   updatePoolCountdowns();
   document.querySelectorAll('.countdown[data-recover]').forEach(node => {
     const target = Number(node.dataset.recover);

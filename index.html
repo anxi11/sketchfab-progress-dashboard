@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
   <title>Sketchfab · 实时采集与账号监控</title>
   <link rel="stylesheet" href="./panel.css?v=storage-20261211">
-  <script defer src="./panel.js?v=storage-20261211"></script>
+  <script defer src="./panel.js?v=storage-20261213b"></script>
 </head>
 <body>
 <main>
@@ -16,7 +16,7 @@
     <div>
       <div class="eyebrow">SKETCHFAB STORAGE · 实时采集面板</div>
       <h1>Sketchfab 采集进度与账号监控</h1>
-      <p id="subtitle">官方下载、公开预览抓取、实时速度与 100 账号每日下载 / 429 恢复监控。</p>
+      <p id="subtitle">官方下载、公开预览抓取与账号池状态。</p>
     </div>
     <div class="head-meta">
       <span id="lane-official" class="badge">官方 —</span>
@@ -39,7 +39,7 @@
       <div class="section-head">
         <div>
           <h2 id="rt-title">实时速度</h2>
-          <p id="rt-desc">按已落盘核验资产计算实时速率与字节吞吐</p>
+          <p id="rt-desc">速度按窗口内核验落盘量计算，槽位只反映快照瞬间。</p>
         </div>
         <div class="switch" id="rt-switch" role="group" aria-label="实时窗口">
           <button type="button" data-rt="5m" aria-pressed="true">近 5 分钟</button>
@@ -53,12 +53,14 @@
           <div id="rt-off-rate" class="value">—</div>
           <p id="rt-off-detail"></p>
           <p id="rt-off-slots" class="sub"></p>
+          <p id="rt-off-wait" class="sub" hidden></p>
         </article>
         <article class="kpi-box preview">
           <h3>预览抓取实时速度</h3>
           <div id="rt-cap-rate" class="value">—</div>
           <p id="rt-cap-detail"></p>
           <p id="rt-cap-slots" class="sub"></p>
+          <p id="rt-cap-wait" class="sub" hidden></p>
         </article>
         <article class="kpi-box storage">
           <h3 id="today-title">今日累计（北京时间）</h3>
@@ -114,12 +116,13 @@
         <dl>
           <div><dt>全池 429 等待</dt><dd id="global-429">—</dd></div>
           <div><dt>平台指定冷却账号</dt><dd id="provider-429">—</dd></div>
-          <div><dt>近 60 分钟 API 429</dt><dd id="recent-api-429">—</dd></div>
+          <div><dt>近 60 分钟官方 API 429</dt><dd id="recent-api-429">—</dd></div>
+          <div><dt>近 60 分钟抓取 429</dt><dd id="recent-cap-429">—</dd></div>
           <div><dt>下载接口延迟 P50 / P95</dt><dd id="api-latency">—</dd></div>
           <div><dt>CDN 下载延迟 P50 / P95</dt><dd id="cdn-latency">—</dd></div>
           <div><dt>官方队列（就绪 / 重试 / 累计）</dt><dd id="off-queue">—</dd></div>
           <div><dt>抓取队列（排队 / 重试 / 累计）</dt><dd id="cap-queue">—</dd></div>
-          <div><dt>近 60 分钟异常摘要</dt><dd id="issues-summary">—</dd></div>
+          <div><dt>近 60 分钟官方异常</dt><dd id="issues-summary">—</dd></div>
         </dl>
       </section>
     </div>
@@ -173,6 +176,7 @@
 
     <footer>
       <p>实时速度按近 5 / 15 / 60 分钟已核验落盘文件计算；账号「今日下载」按北京时间（Asia/Shanghai）每日 00:00 重置并持久化记录。</p>
+      <p>抓取 429 按失败任务区分：响应指收到 HTTP 429，本地等待指任务在发请求前主动暂停。倒计时结束不代表已经恢复，请以新快照为准。</p>
       <p>429 恢复时间倒计时在浏览器端按秒实时更新；标记「平台」表示遵守 Sketchfab 返回的 Retry-After，「本地」为退避保护。</p>
     </footer>
   </div>

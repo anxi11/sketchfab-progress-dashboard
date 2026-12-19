@@ -431,11 +431,39 @@ function tickCountdowns() {
   });
 }
 
+function renderAssetTotals() {
+  const sec = el('totals-section');
+  const a = sample?.assets;
+  if (!sec || !a) { if (sec) sec.hidden = true; return; }
+  sec.hidden = false;
+  const all = a.combined || {};
+  const st = a.storage || {};
+  const h1 = a.h100 || {};
+
+  set('tot-all-num', `${n(all.total)} 件`);
+  set('tot-all-detail', `官方合计 ${n(all.official)} 件 · 抓取合计 ${n(all.capture)} 件`);
+  const allComp = (st.official || 0) + (st.capture_complete || 0) + (h1.official || 0) + (h1.capture_complete || 0) - (h1.overlap_official_capture || 0);
+  set('tot-all-sub', `其中完整资产约 ${n(Math.max(0, allComp))} 件 · 跨机去重`);
+
+  set('tot-storage-num', `${n(st.total)} 件`);
+  set('tot-storage-detail', `官方 ${n(st.official)} 件 · 抓取 ${n(st.capture)} 件`);
+  set('tot-storage-sub', `抓取完整 ${n(st.capture_complete)} · 部分 ${n(st.capture_partial)}（实时更新）`);
+
+  set('tot-h100-num', `${n(h1.total)} 件`);
+  set('tot-h100-detail', `官方 ${n(h1.official)} 件 · 抓取 ${n(h1.capture)} 件`);
+  const h1Meta = [
+    h1.overlap_official_capture ? `官方与抓取重叠 ${n(h1.overlap_official_capture)}` : '',
+    h1.as_of ? `${h1.as_of} 核账基线` : '停采固定基线',
+  ].filter(Boolean).join(' · ');
+  set('tot-h100-sub', h1Meta);
+}
+
 function renderAll() {
   el('content').hidden = false;
   el('warning').hidden = true;
   renderHeader();
   renderRealtime();
+  renderAssetTotals();
   renderRangeAndChart();
   renderDiagnostics();
   renderAccounts();

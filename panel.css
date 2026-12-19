@@ -36,6 +36,11 @@ button{cursor:pointer}button:hover{background:#f0f4f9}button:disabled{opacity:.6
 .official .value{color:var(--official)}
 .preview .value{color:var(--accent)}
 .cooling .value{color:var(--warn)}
+.totals-section{margin-top:12px}
+.totals-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.total-all .value{color:var(--official)}
+.total-storage .value{color:var(--accent)}
+.total-h100 .value{color:#534582}
 .kpi-box p{font-size:.78rem;overflow-wrap:anywhere}
 .kpi-box .sub{margin-top:3px;color:#6c798c;font-size:.74rem}
 
@@ -88,5 +93,5 @@ dd{margin:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular
 .alias-cell{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.77rem}
 
 footer{font-size:.73rem;margin-top:14px}footer p+p{margin-top:3px}
-@media(max-width:960px){.metrics{grid-template-columns:1fr 1fr}.layout{grid-template-columns:1fr}}
+@media(max-width:960px){.metrics{grid-template-columns:1fr 1fr}.totals-metrics{grid-template-columns:1fr}.layout{grid-template-columns:1fr}}
 @media(max-width:640px){main{width:calc(100% - 22px);padding-top:20px}.metrics{grid-template-columns:1fr}.card{padding:12px}.axis span:nth-child(even){display:none}}

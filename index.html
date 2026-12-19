@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
   <title>Sketchfab · 实时采集与账号监控</title>
-  <link rel="stylesheet" href="./panel.css?v=storage-20261211">
-  <script defer src="./panel.js?v=storage-20261213c"></script>
+  <link rel="stylesheet" href="./panel.css?v=storage-20261219">
+  <script defer src="./panel.js?v=storage-20261219"></script>
 </head>
 <body>
 <main>
@@ -74,6 +74,36 @@
           <div id="pool-429-num" class="value">—</div>
           <p id="pool-429-detail"></p>
           <p id="pool-429-next" class="sub"></p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 1b. Cumulative Asset Totals (H100 + Storage + Combined) -->
+    <section class="card totals-section" id="totals-section" aria-labelledby="totals-title" hidden>
+      <div class="section-head">
+        <div>
+          <h2 id="totals-title">全量资产总览（H100 + 存储服务器）</h2>
+          <p id="totals-desc">统计已落盘 3D 资产（去重，不含仅贴图无几何目录）；H100 为停采固定基线，存储服务器实时更新。</p>
+        </div>
+      </div>
+      <div class="metrics totals-metrics">
+        <article class="kpi-box total-all">
+          <h3>总共资产数（两机合计）</h3>
+          <div id="tot-all-num" class="value">—</div>
+          <p id="tot-all-detail"></p>
+          <p id="tot-all-sub" class="sub"></p>
+        </article>
+        <article class="kpi-box total-storage">
+          <h3>存储服务器（storage-la01）</h3>
+          <div id="tot-storage-num" class="value">—</div>
+          <p id="tot-storage-detail"></p>
+          <p id="tot-storage-sub" class="sub"></p>
+        </article>
+        <article class="kpi-box total-h100">
+          <h3>H100 集群（历史基线）</h3>
+          <div id="tot-h100-num" class="value">—</div>
+          <p id="tot-h100-detail"></p>
+          <p id="tot-h100-sub" class="sub"></p>
         </article>
       </div>
     </section>
